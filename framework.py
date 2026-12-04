@@ -24,9 +24,13 @@ import re
 
 import os
 import platform
+import subprocess
+import shutil
 
 class Data:
     noise_threshold = 0.2
+    framework = "java -jar entropia\\jbpt-pm-entropia-1.7.jar" if platform.system() == "Windows" \
+        else "java -jar entropia/jbpt-pm-entropia-1.7.jar"
 
     def __init__(self, log=None):
         self.log = log
@@ -45,6 +49,7 @@ class Data:
 
         self.powerset_list = None
         self.net_fitness_list = None
+        self.entropia_list = None
 
     def clear_data(self):
         self.attribute_keys_b = []
@@ -316,6 +321,32 @@ def get_filtered_log_boolean_biased_all_cases(log, attribute_keys_b: dict, attri
 
     return powerset_list, net_fitness_list
 
+def compare_models_silent(relevant_model_path, retrieved_model_path, metric):
+    option = f"{metric} -s -rel={relevant_model_path} -ret={retrieved_model_path}"
+    p = subprocess.run(f"{Data.framework} {option}", shell=True, capture_output=True, text=True)
+    try:
+        value = round(float(str(p.stdout)), 3)
+        return value
+    except Exception as e:
+        print(e)
+        return 0.0
+
+def compare_nets(net_1, im_1, fm_1, net_2, im_2, fm_2, model_1, model_2):
+    save_pnml_model(net_1, im_1, fm_1, model_1)
+    save_pnml_model(net_2, im_2, fm_2, model_2)
+    emp = compare_models_silent(model_1, model_2, "-emp")
+    emr = compare_models_silent(model_1, model_2, "-emr")
+    return {"emp" : emp, "emr" : emr}
+
+def create_temp_folder():
+    os.makedirs("./temp", exist_ok=True)
+
+def create_folder(path):
+    os.makedirs(path, exist_ok=True)
+
+def clear_temp_folder():
+    if os.path.exists("./temp"):
+        shutil.rmtree("./temp")
 
 def save_pnml_model(net, im, fm, path, subs="default"):
     pm4py.write_pnml(net, im, fm, path)
@@ -380,5 +411,9 @@ def export_png(data: Data, path):
         net_u, im_u, fm_u = data.net_fitness_list[i][3], data.net_fitness_list[i][4], data.net_fitness_list[i][5]
         save_petri_net_image(net_b, im_b, fm_b, f"{current_path}/pn_b.png")
         save_petri_net_image(net_u, im_u, fm_u, f"{current_path}/pn_u.png")
+
+def jbpt_basic_command(option=""):
+    p = subprocess.run(f"{Data.framework} {option}", shell=True, capture_output=True, text=True)
+    print(p.stdout)
 
 

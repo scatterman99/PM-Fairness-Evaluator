@@ -45,6 +45,9 @@ class GUI:
         self.min_entry = None
         self.max_entry = None
 
+        self.entropia_var = None
+        self.entropia_chk = None
+
         self._comp_result = ""
 
         self.img_t_photo = {}
@@ -273,9 +276,11 @@ class GUI:
         if self.auto_eval_var.get() and self.only_auto_eval_var.get():
             self.min_entry.configure(state="disabled")
             self.max_entry.configure(state="disabled")
+            self.entropia_chk.configure(state="disabled")
         else:
             self.min_entry.configure(state="normal")
             self.max_entry.configure(state="normal")
+            self.entropia_chk.configure(state="normal")
 
 
     def _load_commands_right(self):
@@ -336,6 +341,12 @@ class GUI:
         self.max_entry.insert(0, "MAX")
         self.max_entry.grid(row=6, column=1, sticky="ew")
 
+        self.entropia_var = tk.BooleanVar()
+        self.entropia_chk = ttk.Checkbutton(self.right, text="Net Comparison with jbpt-pm-entropia",
+                                            variable=self.entropia_var)
+        self.entropia_chk.grid(row=7, column=0, sticky="ew")
+
+
 
     def get_thr_value(self):
         return '{: .2f}'.format(self.noise_thr.get())
@@ -374,7 +385,7 @@ class GUI:
         self.compute_window.withdraw()
         self.compute_window.transient(self.root)
         self.compute_window.geometry("1280x720")
-        self.compute_window.title("Result")
+        self.compute_window.title("Results")
         self.compute_window.resizable(False, False)
         self.compute_window.protocol("WM_DELETE_WINDOW", self.on_closing)
         self.compute_window.grab_set()
@@ -596,6 +607,11 @@ class GUI:
             ttk.Label(self.result_frame, text=f"{net_log_info} {self.data.net_fitness_list[i][8]}").pack()
             net_log_info = "Log: Unbiased, Petri net: Unbiased"
             ttk.Label(self.result_frame, text=f"{net_log_info} {self.data.net_fitness_list[i][9]}").pack()
+
+            if self.entropia_var.get():
+                net_log_info = "jbpt-pm-entropia Precision and Recall (-emp and -emr)"
+                ttk.Label(self.result_frame, text=f"{net_log_info} {self.data.entropia_list[i]}").pack()
+
             ttk.Label(self.result_frame).pack()
 
 
@@ -605,6 +621,8 @@ class GUI:
             self._auto_eval_computation()
             if not self.only_auto_eval_var.get():
                 self._main_computation(self.data.auto_eval_result[0], self.data.auto_eval_result[1])
+                if self.entropia_var.get():
+                    self._entropia_computation()
         else:
             attr_keys_b = {}
             attr_keys_n = {}
@@ -617,6 +635,8 @@ class GUI:
                     attr_keys_n[attr] = (self.num_attr_lm[attr].get(), thr)
                     print(f"{(attr, thr)}: {self.num_attr_lm[attr].get()}")
             self._main_computation(attr_keys_b, attr_keys_n)
+            if self.entropia_var.get():
+                self._entropia_computation()
         return "ok"
 
     def _main_computation(self, bool_attr, num_attr):
@@ -640,6 +660,21 @@ class GUI:
         my_p_value = round(self.p_val_var.get(), 3)
         self.data.auto_eval_result = \
             seq_fitness_evaluator_p_val(log, self.data.attribute_keys_b, self.data.attribute_keys_n, p_value=my_p_value)
+
+    def _entropia_computation(self):
+        create_temp_folder()
+        self.data.entropia_list = []
+        for i in range(len(self.data.net_fitness_list)):
+            net_b, im_b, fm_b = (self.data.net_fitness_list[i][0], self.data.net_fitness_list[i][1],
+                                 self.data.net_fitness_list[i][2])
+            net_u, im_u, fm_u = (self.data.net_fitness_list[i][3], self.data.net_fitness_list[i][4],
+                                 self.data.net_fitness_list[i][5])
+            create_folder(f"./temp/pn_{i}/")
+            path_b = f"./temp/pn_{i}/pn_b.pnml"
+            path_u = f"./temp/pn_{i}/pn_u.pnml"
+            self.data.entropia_list.append(compare_nets(net_b, im_b, fm_b, net_u, im_u, fm_u, path_b, path_u))
+        clear_temp_folder()
+
 
 
     def _after_computation(self):
@@ -675,10 +710,6 @@ class GUI:
         self.hide_loading()
         if not self._comp_result == "ok":
             messagebox.showerror("Error", f"Error loading:\n{self._comp_result}")
-
-
-
-
 
 
 root = tk.Tk()
