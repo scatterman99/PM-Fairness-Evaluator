@@ -359,7 +359,7 @@ def save_pnml_model(net, im, fm, path, subs="default"):
         s = re.sub(r'(<transition id="[^"]+">)\s*<name>\s*<text>(?:skip|tau\w*|init_loop)_\d+</text>\s*</name>(\s*<toolspecific[^>]*\$invisible\$)', r'\1tau\2', s)
         open(path, "w").write(s)
 
-def export_csv(data: Data, path):
+def export_csv(data: Data, path, export_entropia=False):
     attributes_col = ["attributes"] + [str(i) for i in data.powerset_list for _ in range(4)]
     log_type_col = ["log_type"]
     net_type_col = ["net_type"]
@@ -387,9 +387,16 @@ def export_csv(data: Data, path):
                                                  for i in range(len(data.net_fitness_list))
                                                  for j in range(6, 10)]
     pn_folder_col = ["pn_folder"] + [f"pn_{i}" for i in range(len(data.powerset_list)) for _ in range(4)]
-    np.savetxt(f"{path}/results.csv", [r for r in zip(attributes_col, log_type_col, net_type_col,
+    if export_entropia:
+        emp_col = ["emp"] + [val["emp"] for val in data.entropia_list for _ in range(4)]
+        emr_col = ["emr"] + [val["emr"] for val in data.entropia_list for _ in range(4)]
+        np.savetxt(f"{path}/results.csv", [r for r in zip(attributes_col, log_type_col, net_type_col,
                                                     perc_fit_traces_col, average_trace_fitness_col, log_fitness_col,
-                                                    pn_folder_col)], delimiter=';', fmt='%s')
+                                                    pn_folder_col, emp_col, emr_col)], delimiter=';', fmt='%s')
+    else:
+        np.savetxt(f"{path}/results.csv", [r for r in zip(attributes_col, log_type_col, net_type_col,
+                                                          perc_fit_traces_col, average_trace_fitness_col,
+                                                          log_fitness_col, pn_folder_col)], delimiter=';', fmt='%s')
 
 def export_pnml(data: Data, path):
     for i in range(len(data.net_fitness_list)):

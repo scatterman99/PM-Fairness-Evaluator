@@ -467,7 +467,7 @@ class GUI:
         def worker():
             try:
                 if self.csv_var.get():
-                    export_csv(self.data, folder)
+                    export_csv(self.data, folder, self.entropia_var.get())
                 if self.pnml_var.get():
                     export_pnml(self.data, folder)
                 if self.png_var.get():
